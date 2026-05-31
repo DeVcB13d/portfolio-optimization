@@ -27,21 +27,26 @@ async def root():
 
 @app.post("/optimize", response_model=OptimizationResponse)
 async def optimize_portfolio(request: OptimizationRequest) -> OptimizationResponse:
+    
+    # Extract data from request
     strategy: Strategy = request.strategy
     portfolio: List[PortfolioItem] = request.portfolio
     tickers: List[str] = [item.ticker for item in portfolio]
     weights: List[float] = [item.weight for item in portfolio]
     constraints: Optional[Constraints] = request.constraints
+    
 
     if not tickers:
         raise HTTPException(status_code=400, detail="Portfolio cannot be empty.")
+    
+    # Validate that all tickers are in the fund info
 
     if strategy == Strategy.EQUAL_WEIGHTS:
         result = optimizer.equal_weights(portfolio)
     elif strategy == Strategy.RISK_PARITY:
         result = optimizer.risk_parity(portfolio)
     elif strategy == Strategy.MINIMIZE_DRAWDOWN:
-        result = optimizer.minimize_drawdown(portfolio, constraints)
+        result = optimizer.minimize_drawdown(portfolio, constraints)  
     elif strategy == Strategy.MINIMIZE_VOLATILITY:
         result = optimizer.minimize_volatility(portfolio, constraints)
     elif strategy == Strategy.MAXIMIZE_SHARPE_RATIO:

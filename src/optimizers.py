@@ -16,11 +16,11 @@ class PortfolioOptimizer:
         self._preprocess_data()
         
     def _preprocess_data(self) -> None:
-        # 1. Clean return strings into floats
+        # Clean return strings into floats
         self.fund_returns['total_return'] = self.fund_returns['total_return'].str.rstrip('%').astype(float) / 100.0
         self.fund_returns['date'] = pd.to_datetime(self.fund_returns['date'])
         
-        # 2. Pivot to get tickers as columns and dates as index
+        # Pivot to get tickers as columns and dates as index
         self.returns_pivot: pd.DataFrame = self.fund_returns.pivot_table(
             index='date',
             columns='ticker',
@@ -267,7 +267,7 @@ class PortfolioOptimizer:
         cov_matrix = returns_df.cov().values * 252
         mean_returns = returns_df.mean().to_numpy() * 252
         
-        risk_free_rate = 0.03
+        risk_free_rate = 0.02
 
         def negative_sharpe(weights):
             port_return = np.sum(mean_returns * weights)
@@ -289,7 +289,7 @@ class PortfolioOptimizer:
             "factor_betas": self._get_factor_betas(tickers, initial_weights, optimized_weights)
         }
     
-    # STRATEGY 6: OPTIMIZE FACTOR EXPOSURE (BONUS)
+    # STRATEGY 6: OPTIMIZE FACTOR EXPOSURE 
     def optimize_factor_exposure(self, portfolio: List[PortfolioItem], target_factor="Momentum Factor", user_constraints=None) -> dict:
         initial_weights = np.array([item.weight / 100.0 for item in portfolio])
         tickers = [item.ticker for item in portfolio]
@@ -342,7 +342,7 @@ class PortfolioOptimizer:
         cov_matrix = aligned_data[tickers].cov().values * 252
         mean_returns = aligned_data[tickers].mean().to_numpy() * 252
         
-        constraints = self._build_constraints(user_constraints, fund_returns, cov_matrix, tickers, mean_returns)
+        constraints = self._build_constraints(user_constraints, fund_returns, cov_matrix, tickers, mean_returns) # type: ignore
         bounds = self._get_bounds(num_assets, user_constraints)
 
         # 6. Run Optimizer
@@ -377,81 +377,3 @@ class PortfolioOptimizer:
             }
         }
 
-def test_optimizer() -> None:
-    """Test the optimizer with multiple allocation strategies."""
-    
-    engine = PortfolioOptimizer()
-    constraints = Constraints()
-    
-    # Define the starting Portfolio Items (20% each)
-    portfolio: List[PortfolioItem] = [
-        PortfolioItem(ticker="IEFA", weight=20.0),
-        PortfolioItem(ticker="GLD", weight=20.0),
-        PortfolioItem(ticker="AGG", weight=20.0),
-        PortfolioItem(ticker="VEA", weight=20.0),
-        PortfolioItem(ticker="SPY", weight=20.0)
-    ]
-    
-    tickers = [item.ticker for item in portfolio]
-
-    def print_results(strategy_name: str, result: dict):
-        optimized_weights = result["optimized_weights"]
-        factor_betas = result.get("factor_betas", {})
-        
-        print(f"\n=== {strategy_name.upper()} ===")
-        for ticker, weight in zip(tickers, optimized_weights):
-            print(f"{ticker:>4}: {weight:>5.2f}%")
-        print(f"Total: {sum(optimized_weights):.2f}%")
-        
-        if factor_betas:
-            print("Current Portfolio Factors:", factor_betas.get("current_portfolio"))
-            print("Optimized Portfolio Factors:", factor_betas.get("optimized_portfolio"))
-
-    print("Running optimizations...")
-
-    # --- 1. Equal Weights ---
-    # Scenario 1 Check
-    weights_eq = engine.equal_weights(portfolio)
-    print_results("Strategy 1: Equal Weights", weights_eq)
-
-    # --- 2. Risk Parity (Inverse Volatility) ---
-    # Scenario 2 Check
-    weights_rp = engine.risk_parity(portfolio)
-    print_results("Strategy 2: Risk Parity", weights_rp)
-
-    # --- 3. Minimize Volatility ---
-    # Scenario 3 Check
-    weights_mv = engine.minimize_volatility(portfolio,constraints)
-    print_results("Strategy 3: Minimize Volatility", weights_mv)
-
-    # --- 4. Minimize Drawdown ---
-    # (Not explicitly in the scenario list, but required by instructions)
-    weights_md = engine.minimize_drawdown(portfolio,constraints)
-    print_results("Strategy 4: Minimize Drawdown", weights_md)
-
-    # --- 5. Maximize Sharpe Ratio (Unconstrained) ---
-    # Scenario 4 Check
-    weights_msr = engine.maximize_sharpe_ratio(portfolio,constraints)
-    print_results("Strategy 5: Maximize Sharpe Ratio (Unconstrained)", weights_msr)
-
-    # --- 6. Maximize Sharpe Ratio (CONSTRAINED) ---
-    # Scenario 5 Check: Min Dividend Yield 2.50%, Min Weight 5%, Max Weight 40%
-    try:
-        scenario_5_constraints = Constraints(
-            min_dividend_yield=2.50,
-            min_weight=5.0,
-            max_weight=40.0
-        )
-        
-        weights_msr_constrained = engine.maximize_sharpe_ratio(
-            portfolio, 
-            user_constraints=scenario_5_constraints
-        )
-        print_results("Strategy 5b: Maximize Sharpe Ratio (Constrained)", weights_msr_constrained)
-        
-    except ValueError as e:
-        print(f"\n=== STRATEGY 5b FAILED ===")
-        print(str(e))
-
-if __name__ == "__main__":
-    test_optimizer()

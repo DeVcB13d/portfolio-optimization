@@ -1,12 +1,8 @@
 from typing import List
-
 import pandas as pd
-
 from src.models import AllocationChange
 
     
-
-
 '''
 Utility to build allocation change response, given weights, target weights and fund info
 '''
